@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7 Dias pra Organizar o Dinheiro</title>
+<meta name="description" content="Em 7 dias, organize seu dinheiro com calma: calculadoras simples, roteiros prontos e um plano final escrito. Dia 1 grátis.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{--verde:#1e7d46;--verde-escuro:#145c32;--fundo:#f6f8f4;--cartao:#fff;--texto:#1c2b21;--suave:#5a6b5f;--borda:#dce6dc;--amarelo:#fff7e0}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fundo);color:var(--texto);font-size:19px;line-height:1.55}
+header{background:var(--verde);color:#fff;padding:18px 16px;text-align:center}
+header h1{margin:0;font-size:26px;line-height:1.25}
+header p{margin:6px 0 0;font-size:17px;opacity:.95}
+main{max-width:640px;margin:0 auto;padding:16px 14px 110px}
+.cartao{background:var(--cartao);border:1px solid var(--borda);border-radius:16px;padding:20px 18px;margin:14px 0}
+h2{font-size:24px;margin:4px 0 10px}
+h3{font-size:20px;margin:18px 0 8px}
+p{margin:8px 0}
+.suave{color:var(--suave)}
+.botao{display:block;width:100%;background:var(--verde);color:#fff;border:0;border-radius:14px;padding:16px;font-size:20px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;margin:12px 0}
+.botao:active{background:var(--verde-escuro)}
+.botao.secundario{background:#fff;color:var(--verde);border:2px solid var(--verde)}
+.botao:disabled{opacity:.55}
+label{display:block;font-weight:600;margin:14px 0 4px}
+input,select{width:100%;font-size:19px;padding:13px;border:1.5px solid var(--borda);border-radius:12px;background:#fff;color:var(--texto)}
+.resultado{background:#eaf5ec;border-radius:12px;padding:14px 16px;margin:14px 0;font-weight:600}
+.aviso{background:var(--amarelo);border-radius:12px;padding:14px 16px;margin:14px 0;font-size:17px}
+.roteiro{background:#f2f6f2;border-left:5px solid var(--verde);border-radius:10px;padding:14px 16px;margin:12px 0;white-space:pre-line;font-size:18px}
+.dia-item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--borda);border-radius:14px;padding:16px;margin:10px 0;font-size:19px;cursor:pointer;color:var(--texto)}
+.dia-num{background:var(--verde);color:#fff;border-radius:50%;width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+.dia-item small{display:block;color:var(--suave);font-size:16px}
+.selo{margin-left:auto;font-weight:700;color:var(--verde);white-space:nowrap}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1.5px solid var(--borda);display:flex;z-index:10}
+nav button{flex:1;background:none;border:0;padding:13px 4px 15px;font-size:16px;font-weight:700;color:var(--suave);cursor:pointer}
+nav button.ativo{color:var(--verde)}
+.oculto{display:none!important}
+.progresso{height:14px;background:#e3ece3;border-radius:8px;overflow:hidden;margin:10px 0}
+.progresso div{height:100%;background:var(--verde);width:0;transition:width .3s}
+.check{display:flex;gap:12px;align-items:flex-start;background:#eaf5ec;border-radius:12px;padding:14px;margin:16px 0;font-weight:600}
+.check input{width:28px;height:28px;flex:0 0 28px;margin-top:2px}
+footer{max-width:640px;margin:0 auto;padding:0 14px 120px;color:var(--suave);font-size:16px;text-align:center}
+.divida{border:1.5px solid var(--borda);border-radius:14px;padding:14px;margin:12px 0}
+ol.fila li{margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>💰 7 Dias pra Organizar o Dinheiro</h1>
+  <p>Um dia de cada vez. Sem pressa. Sem vergonha.</p>
+</header>
+<main id="app"></main>
+<footer>
+  <p>Produto educacional de organização. Não é consultoria financeira.
+  Não promete sair das dívidas, ganhar renda nem limpar o nome.
+  O resultado depende de cada pessoa.</p>
+</footer>
+<nav>
+  <button id="nav-inicio" onclick="mostrar('inicio')">🏠 Início</button>
+  <button id="nav-jornada" onclick="mostrar('jornada')">🗓️ Jornada</button>
+  <button id="nav-plano" onclick="mostrar('plano')">📋 Meu plano</button>
+  <button id="nav-conta" onclick="mostrar('conta')">👤 Conta</button>
+</nav>
+
+<script>
+/* ===== Configuração =====
+   Mesmo projeto Supabase do Paz Diária (decisão registrada no README):
+   reaproveita login e a tabela subscriptions (plan='financeiro_7dias').
+   A chave abaixo é a publicável (anon), igual à do site do Paz Diária. */
+var SUPABASE_URL = "https://dhewlloyfqllthawxtfq.supabase.co";
+var SUPABASE_ANON_KEY = "sb_publishable_TYdBMmUFZCj0ZrKxYtQ7NA_7HHm-rHL";
+var cliente = null;
+if (window.supabase) cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* Links de compra — TODO: colar os links reais depois de criar os produtos.
+   Kiwify: R$ 39,90 pagamento único. Cakto: R$ 39,90 + R$ 0,99 de taxa = R$ 40,89. */
+var LINK_KIWIFY = "https://pay.kiwify.com.br/ELdypSC";
+var LINK_CAKTO = "https://pay.cakto.com.br/3bp5c7u_1464520";
+
+var usuario = null;       // usuário logado (Supabase Auth)
+var acessoLiberado = false; // true se subscriptions tem plan financeiro_7dias ativo
+
+/* ===== Estado local (progresso salvo neste aparelho) ===== */
+var estado = { feito:{}, campos:{}, dividas:[{nome:"",valor:"",parcela:"",juros:"",venc:"",atrasada:"nao"}] };
+try { var salvo = JSON.parse(localStorage.getItem("fin7_estado") || "null"); if (salvo) estado = salvo; } catch(e){}
+function salvar(){ try{ localStorage.setItem("fin7_estado", JSON.stringify(estado)); }catch(e){} }
+function campo(id){ return estado.campos[id] || ""; }
+function num(id){ var v = parseFloat(String(campo(id)).replace(",",".")); return isNaN(v) ? 0 : v; }
+function brl(v){ return "R$ " + v.toFixed(2).replace(".",",").replace(/\B(?=(\d{3})+(?!\d))/g,"."); }
+function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+/* ===== Conteúdo dos dias (resumo fiel ao conteúdo aprovado v1) ===== */
+var DIAS = [
+ {n:1,titulo:"Raio-X da renda",resumo:"quanto entra de verdade",gratis:true},
+ {n:2,titulo:"Pra onde vai o dinheiro",resumo:"gastos e o primeiro corte"},
+ {n:3,titulo:"Mapa das dívidas",resumo:"lista completa e ordem de pagamento"},
+ {n:4,titulo:"Negociar sem cair em armadilha",resumo:"roteiros prontos"},
+ {n:5,titulo:"Renda extra com o pé no chão",resumo:"1 ideia testada"},
+ {n:6,titulo:"Ganhar melhor",resumo:"pedir aumento e cobrar certo"},
+ {n:7,titulo:"Guardar e montar seu plano",resumo:"economia e plano final escrito"}
+];
+
+function inputDinheiro(id, rotulo){
+  return '<label for="'+id+'">'+rotulo+'</label>' +
+    '<input id="'+id+'" inputmode="decimal" placeholder="R$ 0,00" value="'+esc(campo(id))+'" oninput="atualizarCampo(\''+id+'\',this.value)">';
+}
+function inputTexto(id, rotulo, ph){
+  return '<label for="'+id+'">'+rotulo+'</label>' +
+    '<input id="'+id+'" placeholder="'+(ph||"")+'" value="'+esc(campo(id))+'" oninput="atualizarCampo(\''+id+'\',this.value)">';
+}
+function atualizarCampo(id, valor){ estado.campos[id]=valor; salvar(); recalcular(); }
+function roteiro(texto){
+  return '<div class="roteiro">'+esc(texto)+'</div>' +
+    '<button class="botao secundario" onclick="copiar(this)">📋 Copiar roteiro</button>';
+}
+function copiar(btn){
+  var texto = btn.previousElementSibling.innerText;
+  if (navigator.clipboard) navigator.clipboard.writeText(texto).then(function(){ btn.textContent="✓ Copiado!"; });
+}
+function tarefaCheck(n, texto){
+  return '<label class="check"><input type="checkbox" '+(estado.feito[n]?"checked":"")+
+    ' onchange="marcarFeito('+n+',this.checked)"><span>Tarefa do dia: '+texto+'</span></label>';
+}
+function marcarFeito(n, feito){ estado.feito[n]=feito; salvar(); }
+
+/* ===== Telas ===== */
+var telaAtual = "inicio", diaAtual = 1;
+function mostrar(tela, dia){
+  telaAtual = tela; if (dia) diaAtual = dia;
+  ["inicio","jornada","plano","conta"].forEach(function(t){
+    document.getElementById("nav-"+t).classList.toggle("ativo", t===tela || (t==="jornada" && tela==="dia"));
+  });
+  var app = document.getElementById("app");
+  if (tela==="inicio") app.innerHTML = telaInicio();
+  else if (tela==="jornada") app.innerHTML = telaJornada();
+  else if (tela==="dia") app.innerHTML = telaDia(diaAtual);
+  else if (tela==="compra") app.innerHTML = telaCompra();
+  else if (tela==="plano") app.innerHTML = telaPlano();
+  else if (tela==="conta") app.innerHTML = telaConta();
+  window.scrollTo(0,0);
+  recalcular();
+}
+function feitos(){ return DIAS.filter(function(d){ return estado.feito[d.n]; }).length; }
+
+function telaInicio(){
+  return '<div class="cartao"><h2>Bem-vindo! 👋</h2>' +
+  '<p>Em 7 dias, você vai olhar seu dinheiro com calma. Um dia de cada vez.</p>' +
+  '<p>No fim, você terá um <b>plano escrito</b>, feito por você.</p>' +
+  '<p>Não precisa saber matemática. O app faz as contas. Você só preenche.</p>' +
+  '<button class="botao" onclick="abrirDia(1)">Começar o Dia 1 — grátis</button>' +
+  '<button class="botao secundario" onclick="mostrar(\'jornada\')">Ver os 7 dias</button></div>' +
+  '<div class="cartao"><h3>Como funciona</h3>' +
+  '<p>✅ <b>Dia 1 grátis</b>, sem pagar nada.</p>' +
+  '<p>🔓 Dias 2 a 7 por <b>R$ 39,90, pagamento único</b> (Pix, cartão ou boleto). Sem assinatura.</p>' +
+  '<p>⏱️ De 10 a 20 minutos por dia, no seu celular.</p></div>' +
+  '<div class="aviso">⚠️ Produto educacional de organização. Não é consultoria financeira e não garante resultado. Se a dívida estiver muito pesada, procure ajuda gratuita: Procon da sua cidade ou Defensoria Pública.</div>';
+}
+
+function telaJornada(){
+  var html = '<div class="cartao"><h2>Minha jornada</h2>' +
+    '<p>'+feitos()+' de 7 dias feitos</p><div class="progresso"><div style="width:'+(feitos()/7*100)+'%"></div></div></div>';
+  DIAS.forEach(function(d){
+    var aberto = d.gratis || acessoLiberado;
+    html += '<button class="dia-item" onclick="abrirDia('+d.n+')">' +
+      '<span class="dia-num">'+(estado.feito[d.n]?"✓":d.n)+'</span>' +
+      '<span><b>Dia '+d.n+' — '+d.titulo+'</b><small>'+d.resumo+'</small></span>' +
+      '<span class="selo">'+(d.gratis?"GRÁTIS":(aberto?"Aberto":"🔒"))+'</span></button>';
+  });
+  if (!acessoLiberado)
+    html += '<button class="botao" onclick="mostrar(\'compra\')">Liberar os Dias 2 a 7 — R$ 39,90</button>';
+  return html;
+}
+
+function abrirDia(n){
+  if (n>1 && !acessoLiberado){ mostrar("compra"); return; }
+  mostrar("dia", n);
+}
+
+function telaCompra(){
+  var avisoLogin = usuario
+    ? '<p>Você está logado como <b>'+esc(usuario.email)+'</b>. Use <b>este mesmo e-mail</b> na compra, para o acesso liberar sozinho.</p>'
+    : '<p>Antes de comprar, <b>crie sua conta ou entre</b> aqui no app. Depois use <b>o mesmo e-mail</b> na compra, para o acesso liberar sozinho.</p>' +
+      '<button class="botao secundario" onclick="mostrar(\'conta\')">Criar conta / Entrar</button>';
+  function botaoCompra(link, rotulo){
+    if (link.indexOf("TODO_LINK")===0)
+      return '<button class="botao" disabled>'+rotulo+' (em breve)</button>';
+    return '<a class="botao" href="'+link+'" target="_blank" rel="noopener">'+rotulo+'</a>';
+  }
+  return '<div class="cartao"><h2>Liberar os Dias 2 a 7 🔓</h2>' +
+  '<p><b>R$ 39,90, pagamento único.</b> Sem assinatura, sem mensalidade.</p>' +
+  '<p>Você libera: gastos e o primeiro corte, mapa das dívidas, roteiros de negociação, renda extra, ganhar melhor, economia e seu plano final escrito.</p>' +
+  avisoLogin +
+  botaoCompra(LINK_KIWIFY, "Pagar pela Kiwify — R$ 39,90") +
+  botaoCompra(LINK_CAKTO, "Pagar pela Cakto — R$ 40,89") +
+  '<p class="suave">Na Cakto há uma taxa de R$ 0,99 da plataforma, por isso o total é R$ 40,89. Pix, cartão ou boleto, conforme a plataforma.</p>' +
+  '<p>Depois de pagar, volte aqui e toque em <b>“Já paguei”</b> na aba Conta. A liberação é automática pelo e-mail da compra.</p></div>' +
+  '<div class="aviso">⚠️ Produto educacional. Não promete sair das dívidas, ganhar renda nem limpar o nome.</div>';
+}
+
+function telaConta(){
+  if (usuario){
+    return '<div class="cartao"><h2>Sua conta</h2>' +
+    '<p>Logado como <b>'+esc(usuario.email)+'</b></p>' +
+    '<p>'+(acessoLiberado ? "✅ Dias 2 a 7 liberados. Bom trabalho!" : "🔒 Dias 2 a 7 ainda bloqueados.")+'</p>' +
+    (acessoLiberado ? "" : '<button class="botao" onclick="verificarAcesso(true)">Já paguei — conferir liberação</button>' +
+      '<button class="botao secundario" onclick="mostrar(\'compra\')">Liberar os Dias 2 a 7 — R$ 39,90</button>') +
+    '<button class="botao secundario" onclick="sair()">Sair da conta</button></div>';
+  }
+  return '<div class="cartao"><h2>Entrar ou criar conta</h2>' +
+  '<p>Use o mesmo e-mail da compra para o acesso liberar sozinho.</p>' +
+  '<label for="email">Seu e-mail</label><input id="email" type="email" autocomplete="email" placeholder="voce@email.com">' +
+  '<label for="senha">Sua senha (mínimo 6 letras/números)</label><input id="senha" type="password" autocomplete="current-password">' +
+  '<div id="conta-msg"></div>' +
+  '<button class="botao" onclick="entrar()">Entrar</button>' +
+  '<button class="botao secundario" onclick="criarConta()">Criar conta nova</button></div>';
+}
+function msgConta(t){ var el=document.getElementById("conta-msg"); if(el) el.innerHTML='<div class="aviso">'+esc(t)+'</div>'; }
+function traduzirErro(err){
+  var m=(err&&err.message)||"";
+  if(/invalid login credentials/i.test(m)) return "E-mail ou senha incorretos. Confira e tente de novo.";
+  if(/already registered|user already/i.test(m)) return "Este e-mail já tem conta. Toque em Entrar.";
+  if(/password/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if(/email/i.test(m)) return "Digite um e-mail válido.";
+  if(/too many|rate limit/i.test(m)) return "Muitas tentativas. Espere um pouco e tente de novo.";
+  return "Não consegui concluir agora. Confira os dados e tente de novo.";
+}
+async function entrar(){
+  if(!cliente) return msgConta("Sem conexão agora. Tente de novo com internet.");
+  var r = await cliente.auth.signInWithPassword({email:document.getElementById("email").value.trim(),password:document.getElementById("senha").value});
+  if(r.error) return msgConta(traduzirErro(r.error));
+  usuario = r.data.user; await verificarAcesso(false); mostrar("jornada");
+}
+async function criarConta(){
+  if(!cliente) return msgConta("Sem conexão agora. Tente de novo com internet.");
+  var email=document.getElementById("email").value.trim(), senha=document.getElementById("senha").value;
+  var r = await cliente.auth.signUp({email:email,password:senha});
+  if(r.error) return msgConta(traduzirErro(r.error));
+  var login = await cliente.auth.signInWithPassword({email:email,password:senha});
+  if(login.error) return msgConta("Conta criada! Agora toque em Entrar.");
+  usuario = login.data.user; await verificarAcesso(false); mostrar("jornada");
+}
+async function sair(){ if(cliente) await cliente.auth.signOut(); usuario=null; acessoLiberado=false; mostrar("inicio"); }
+
+/* Liberação: mesma tabela subscriptions do Paz Diária, filtrando o plano
+   deste produto (plan='financeiro_7dias'), status ativo e validade no futuro. */
+async function verificarAcesso(avisar){
+  if(!cliente || !usuario){ acessoLiberado=false; return; }
+  var agora = new Date().toISOString();
+  var r = await cliente.from("subscriptions").select("id,status,expires_at,plan")
+    .eq("user_id", usuario.id).eq("plan","financeiro_7dias").eq("status","active");
+  if(r.error){ console.error(r.error); acessoLiberado=false; }
+  else acessoLiberado = (r.data||[]).some(function(s){ return !s.expires_at || s.expires_at > agora; });
+  if(avisar){
+    if(acessoLiberado){ mostrar("jornada"); }
+    else { mostrar("conta"); msgConta("Ainda não achei seu pagamento. Se pagou agora, espere 1 minuto e confira de novo. Confira também se o e-mail da compra é o mesmo desta conta."); }
+  }
+}
+
+/* ===== Dias ===== */
+function cabecalhoDia(d){
+  return '<div class="cartao"><p class="suave" style="margin:0">Dia '+d.n+' de 7'+(d.gratis?" · GRÁTIS":"")+'</p><h2>'+d.titulo+'</h2>';
+}
+function rodapeDia(n, incentivo){
+  var prox = n<7 ? '<button class="botao" onclick="abrirDia('+(n+1)+')">Ir para o Dia '+(n+1)+' →</button>'
+                 : '<button class="botao" onclick="mostrar(\'plano\')">Ver meu plano final 📋</button>';
+  return '<div class="resultado">💪 '+incentivo+'</div>'+prox+'</div>';
+}
+
+function telaDia(n){
+  var d = DIAS[n-1], h = cabecalhoDia(d);
+  if(n===1){
+    h += '<p>Primeiro, vamos ver quanto dinheiro entra. Não importa se é pouco. O importante é saber o número de verdade.</p>' +
+    '<h3>De onde vem seu dinheiro? (por mês)</h3>' +
+    inputDinheiro("renda_salario","Salário ou pagamento do trabalho") +
+    inputDinheiro("renda_bicos","Bicos e serviços") +
+    inputDinheiro("renda_beneficio","Benefício (Bolsa Família, aposentadoria, pensão)") +
+    inputDinheiro("renda_ajuda","Ajuda da família") +
+    inputDinheiro("renda_venda","Venda de alguma coisa") +
+    inputDinheiro("renda_outro","Outro dinheiro que entra") +
+    '<p class="suave">Recebe toda semana? Preencha aqui que o app transforma em mês:</p>' +
+    inputDinheiro("renda_semana","Recebo por semana") +
+    '<div class="resultado" id="res-dia1"></div>' +
+    tarefaCheck(1,"olhe seu extrato, seu Pix ou seu caderno e confira se não esqueceu nenhum dinheiro que entra.") +
+    rodapeDia(1,"Quem sabe quanto entra já deu o primeiro passo. Você deu.") +
+    (acessoLiberado ? "" : '<div class="cartao"><h3>Continue a jornada</h3><p>Nos próximos 6 dias: para onde o dinheiro vai, dívidas, negociação e seu plano final.</p>' +
+      '<button class="botao" onclick="mostrar(\'compra\')">Liberar os Dias 2 a 7 — R$ 39,90, pagamento único</button></div>');
+  }
+  if(n===2){
+    h += '<p>Agora vamos ver para onde o dinheiro vai. Sem culpa. Sem briga. Só olhar os números.</p>' +
+    '<h3>Gastos fixos (todo mês)</h3>' +
+    inputDinheiro("gasto_aluguel","Aluguel ou prestação da casa") +
+    inputDinheiro("gasto_luz","Luz") + inputDinheiro("gasto_agua","Água") +
+    inputDinheiro("gasto_internet","Internet e celular") +
+    inputDinheiro("gasto_transporte","Transporte (ônibus, gasolina)") +
+    inputDinheiro("gasto_escola","Escola ou creche") +
+    inputDinheiro("gasto_fixo_outro","Outro gasto fixo") +
+    '<h3>Gastos que mudam</h3>' +
+    inputDinheiro("gasto_mercado","Mercado e feira") +
+    inputDinheiro("gasto_delivery","Delivery e comida fora") +
+    inputDinheiro("gasto_assinaturas","Assinaturas (streaming, apps, jogos)") +
+    inputDinheiro("gasto_roupa","Roupa e calçado") +
+    inputDinheiro("gasto_saude","Remédio e saúde") +
+    inputDinheiro("gasto_lazer","Lazer e passeio") +
+    inputDinheiro("gasto_gastinhos","Gastinhos do dia a dia (café, lanche, doce) — por mês") +
+    inputDinheiro("gasto_juros","Juros e taxas do banco ou cartão") +
+    inputDinheiro("gasto_outro","Outro gasto") +
+    '<div class="resultado" id="res-dia2"></div>' +
+    inputTexto("corte_oque","Vou cancelar ou diminuir:","ex.: assinatura que não uso") +
+    inputDinheiro("corte_valor","E economizar por mês") +
+    tarefaCheck(2,"escolha 1 gasto para cancelar, pausar ou diminuir. Faça isso hoje, antes de dormir.") +
+    rodapeDia(2,"Cortar um gastinho não é perder. É escolher para onde seu dinheiro vai.");
+  }
+  if(n===3){
+    h += '<p>Hoje vamos listar as dívidas. Todas. Sem esconder nenhuma. Dívida escondida cresce no escuro.</p><div id="lista-dividas"></div>' +
+    '<button class="botao secundario" onclick="addDivida()">+ Adicionar outra dívida</button>' +
+    '<div class="resultado" id="res-dia3"></div><div id="filas-dia3"></div>' +
+    '<label for="ordem_escolhida">Vou seguir a ordem:</label>' +
+    '<select id="ordem_escolhida" onchange="atualizarCampo(\'ordem_escolhida\',this.value)">' +
+    ["","Bola de neve","Avalanche","Híbrido"].map(function(o){
+      return '<option value="'+o+'"'+(campo("ordem_escolhida")===o?" selected":"")+'>'+(o||"Escolha…")+'</option>'; }).join("") + '</select>' +
+    inputTexto("primeira_divida","Minha primeira dívida para atacar é:") +
+    '<div class="aviso">Pague o mínimo de todas, se der. O dinheiro que sobrar vai para a primeira da fila. Se não der para pagar todas, não se desespere: o Dia 4 é para negociar.</div>' +
+    tarefaCheck(3,"liste todas as dívidas e escolha sua ordem. Hoje não precisa pagar nada a mais.") +
+    rodapeDia(3,"Dívida no papel é menor que dívida na cabeça. Agora você enxerga o tamanho dela.");
+  }
+  if(n===4){
+    h += '<p>Dívida atrasada quase sempre tem desconto para negociar. Mas acordo bom é o que cabe no seu bolso.</p>' +
+    '<h3>Regras de ouro</h3><p>1. Nunca aceite parcela que não cabe no mês.<br>2. Peça sempre o valor total por escrito.<br>3. Não pague nada antes de receber o acordo por escrito.<br>4. Confira se o boleto ou Pix está no nome da empresa certa.<br>5. Se apertarem você, diga: “Vou pensar e volto amanhã.”<br>6. Anote nome de quem atendeu, data, hora e protocolo.</p>' +
+    '<h3>Roteiro 1 — WhatsApp ou chat (dívida atrasada)</h3>' +
+    roteiro("Olá, meu nome é [seu nome]. Tenho uma dívida com vocês de R$ [valor] e quero resolver.\nHoje consigo pagar R$ [valor que cabe] por mês, ou R$ [valor menor] à vista.\nVocês conseguem tirar os juros e fechar nesse valor?\nPode me mandar a proposta por escrito, com o valor total e as parcelas?") +
+    '<h3>Roteiro 2 — Telefone (conta atrasada)</h3>' +
+    roteiro("Bom dia. Meu nome é [seu nome]. Estou com a conta de [mês] atrasada, no valor de R$ [valor].\nQuero pagar, mas hoje consigo R$ [valor que cabe] por mês.\nQual é o melhor desconto que vocês podem fazer?\nAntes de eu aceitar, preciso do acordo por escrito e do número do protocolo, por favor.") +
+    '<h3>Roteiro 3 — Quando a proposta não cabe</h3>' +
+    roteiro("Obrigado pela proposta, mas essa parcela não cabe no meu orçamento.\nSe eu aceitar, vou atrasar de novo, e não quero isso.\nConsigo no máximo R$ [valor que cabe] por mês.\nSe não der agora, vou guardar esse valor e volto a falar com vocês.\nPode deixar registrado que eu procurei negociar hoje?") +
+    '<h3>Roteiro 4 — Pedir as informações da dívida</h3>' +
+    roteiro("Antes de fechar qualquer acordo, preciso saber:\n1. Qual é o valor original da dívida?\n2. Quanto é de juros e multa?\n3. Qual é o valor total do acordo?\n4. Quantas parcelas e de quanto?\n5. Depois de pagar, em quantos dias meu nome sai da restrição?\nPode mandar tudo por escrito?") +
+    '<h3>Registrar a negociação</h3>' +
+    inputTexto("neg_quem","Com quem você falou:") +
+    inputTexto("neg_protocolo","Número do protocolo:") +
+    inputDinheiro("neg_parcela","Proposta: valor da parcela") +
+    inputTexto("neg_parcelas","Em quantas parcelas:") +
+    '<div class="resultado" id="res-dia4"></div>' +
+    tarefaCheck(4,"faça 1 contato de negociação usando um roteiro. Não precisa fechar acordo hoje.") +
+    rodapeDia(4,"Quem procura negociar mostra responsabilidade. Você não está fugindo. Está resolvendo.");
+  }
+  if(n===5){
+    h += '<p>Cortar gasto ajuda. Ganhar um pouco mais também. Mas cuidado com promessa fácil: renda extra de verdade começa pequena e perto de você.</p>' +
+    '<h3>Ideias realistas</h3><p>• Vender algo parado em casa<br>• Fazer comida para vender no bairro<br>• Serviço para vizinhos (limpeza, pintura, conserto)<br>• Cuidar de criança ou idoso por algumas horas<br>• Entrega, se tiver moto ou bicicleta<br>• Usar uma habilidade: costura, unha, cabelo, aula</p>' +
+    inputTexto("extra_ideia","Minha ideia é:") +
+    inputTexto("extra_quem","Primeira pessoa que pagaria (nome):") +
+    inputDinheiro("extra_custo","Quanto custa começar") +
+    inputDinheiro("extra_ganho","Quanto rende cada venda ou serviço") +
+    '<div class="resultado" id="res-dia5"></div>' +
+    '<div class="aviso">⚠️ Nunca pague para “entrar” em trabalho que promete ganho fácil. Isso costuma ser golpe. Não pegue empréstimo para testar ideia.</div>' +
+    '<h3>Roteiro — oferecer seu serviço ou produto</h3>' +
+    roteiro("Oi, [nome]! Estou começando a fazer [serviço/produto] aqui no bairro.\nFaço por R$ [valor] e entrego [quando].\nSe quiser, faço o primeiro para você conhecer.\nPode me chamar aqui no WhatsApp.") +
+    inputTexto("extra_falei","Falei com:") +
+    tarefaCheck(5,"escolha 1 ideia, responda as perguntas e mande a mensagem do roteiro para 1 pessoa hoje.") +
+    rodapeDia(5,"Renda extra não nasce grande. Nasce da primeira venda, do primeiro serviço, da primeira mensagem.");
+  }
+  if(n===6){
+    h += '<p>Pedir aumento não é favor. É conversa. E conversa boa tem preparo.</p>' +
+    '<h3>Prepare sua prova</h3>' +
+    inputTexto("aum_bem","O que você faz bem no trabalho:") +
+    inputTexto("aum_resultado","Um resultado seu (ex.: não faltei, cliente elogiou):") +
+    inputTexto("aum_tempo","Há quanto tempo está na função:") +
+    inputDinheiro("aum_atual","Quanto você ganha hoje") +
+    inputDinheiro("aum_novo","Quanto quer pedir") +
+    '<div class="resultado" id="res-dia6"></div>' +
+    '<h3>Roteiro 1 — Pedir aumento ao chefe</h3>' +
+    roteiro("[Nome do chefe], posso falar com você por 5 minutos?\nEstou aqui há [tempo] e gosto do meu trabalho.\nNesse tempo, eu [seu resultado].\nQueria conversar sobre meu salário. Hoje ganho R$ [valor].\nSeria possível chegar a R$ [valor que quer]?\nSe não der agora, o que eu preciso mostrar para conseguir nos próximos meses?") +
+    '<h3>Roteiro 2 — Se disserem “agora não dá”</h3>' +
+    roteiro("Entendo. Obrigado por me ouvir.\nPodemos marcar uma data para conversar de novo, daqui a [2 ou 3] meses?\nE existe algum benefício que ajude agora, como [vale-transporte/horário/curso]?\nQuero continuar fazendo um bom trabalho aqui.") +
+    '<h3>Roteiro 3 — Cobrar serviço sem vergonha</h3>' +
+    roteiro("Oi, [nome]! Para fazer [serviço], o valor é R$ [valor].\nIsso inclui [material, entrega, prazo].\nPeço [metade / um sinal] para começar e o resto na entrega.\nSe fechar para você, já deixo agendado para [dia].") +
+    '<h3>Roteiro 4 — Cliente atrasou o pagamento</h3>' +
+    roteiro("Oi, [nome], tudo bem? Passando para lembrar do pagamento de R$ [valor], do serviço de [serviço], que venceu dia [data].\nConsegue pagar hoje por Pix? Se estiver apertado, me fala uma data certa que eu aguardo.\nObrigado!") +
+    inputTexto("aum_conversa","Vou conversar com:") +
+    inputTexto("aum_dia","No dia:") +
+    tarefaCheck(6,"preencha sua prova e ensaie o roteiro em voz alta, 2 vezes.") +
+    rodapeDia(6,"Seu trabalho tem valor. Falar dele com calma e respeito é o primeiro passo para ganhar melhor.");
+  }
+  if(n===7){
+    h += '<p>Último dia! Guardar pouco, sempre, vale mais que guardar muito, uma vez só. Separe no dia que o dinheiro entra.</p>' +
+    inputDinheiro("eco_valor","Quanto você vai guardar") +
+    '<label for="eco_freq">De quanto em quanto tempo?</label>' +
+    '<select id="eco_freq" onchange="atualizarCampo(\'eco_freq\',this.value)">' +
+    '<option value="semana"'+(campo("eco_freq")!=="mes"?" selected":"")+'>Toda semana</option>' +
+    '<option value="mes"'+(campo("eco_freq")==="mes"?" selected":"")+'>Todo mês</option></select>' +
+    inputTexto("eco_dia","Em que dia (perto do dia que o dinheiro entra):") +
+    inputTexto("eco_onde","Onde (conta separada, cofrinho…):") +
+    '<div class="resultado" id="res-dia7"></div>' +
+    '<div class="aviso">Guarde primeiro, gaste depois. Se esperar sobrar, nunca sobra. R$ 5 por semana viram R$ 240 em 1 ano.</div>' +
+    tarefaCheck(7,"separe o primeiro valor hoje, mesmo que seja pequeno. Depois leia seu plano final em voz alta.") +
+    rodapeDia(7,"Você não resolveu tudo em 7 dias. Ninguém resolve. Mas agora você sabe quanto entra, para onde vai, qual dívida atacar primeiro e quanto guardar. Continue um mês de cada vez. Você consegue.");
+  }
+  return h;
+}
+
+/* Dívidas (Dia 3) */
+function renderDividas(){
+  var el = document.getElementById("lista-dividas"); if(!el) return;
+  el.innerHTML = estado.dividas.map(function(dv,i){
+    function inp(campoD, rotulo, modo){
+      return '<label>'+rotulo+'</label><input inputmode="'+(modo||"text")+'" value="'+esc(dv[campoD])+'" oninput="atualizarDivida('+i+',\''+campoD+'\',this.value)">';
+    }
+    return '<div class="divida"><b>Dívida '+(i+1)+'</b>' +
+      inp("nome","Para quem você deve (banco, loja, cartão, pessoa)") +
+      inp("valor","Quanto falta pagar no total (R$)","decimal") +
+      inp("parcela","Valor da parcela por mês (R$)","decimal") +
+      inp("juros","Juros por mês, se souber (%)","decimal") +
+      inp("venc","Dia do vencimento","numeric") +
+      '<label>Está atrasada?</label><select onchange="atualizarDivida('+i+',\'atrasada\',this.value)">' +
+      '<option value="nao"'+(dv.atrasada!=="sim"?" selected":"")+'>Não</option>' +
+      '<option value="sim"'+(dv.atrasada==="sim"?" selected":"")+'>Sim</option></select>' +
+      (estado.dividas.length>1 ? '<button class="botao secundario" onclick="removerDivida('+i+')">Remover esta dívida</button>' : "") +
+      '</div>';
+  }).join("");
+}
+function addDivida(){ estado.dividas.push({nome:"",valor:"",parcela:"",juros:"",venc:"",atrasada:"nao"}); salvar(); renderDividas(); recalcular(); }
+function removerDivida(i){ estado.dividas.splice(i,1); salvar(); renderDividas(); recalcular(); }
+function atualizarDivida(i,campoD,valor){ estado.dividas[i][campoD]=valor; salvar(); recalcular(); }
+function dnum(v){ var x=parseFloat(String(v||"").replace(",",".")); return isNaN(x)?0:x; }
+function dividasValidas(){ return estado.dividas.filter(function(dv){ return dnum(dv.valor)>0 || dv.nome; }); }
+
+/* ===== Cálculos ===== */
+function totalRenda(){
+  return num("renda_salario")+num("renda_bicos")+num("renda_beneficio")+num("renda_ajuda")+
+         num("renda_venda")+num("renda_outro")+num("renda_semana")*4;
+}
+function totalGastos(){
+  var fixos = num("gasto_aluguel")+num("gasto_luz")+num("gasto_agua")+num("gasto_internet")+
+              num("gasto_transporte")+num("gasto_escola")+num("gasto_fixo_outro");
+  var mudam = num("gasto_mercado")+num("gasto_delivery")+num("gasto_assinaturas")+num("gasto_roupa")+
+              num("gasto_saude")+num("gasto_lazer")+num("gasto_gastinhos")+num("gasto_juros")+num("gasto_outro");
+  return {fixos:fixos, mudam:mudam, total:fixos+mudam};
+}
+function economiaMes(){ return campo("eco_freq")==="mes" ? num("eco_valor") : num("eco_valor")*4; }
+
+function recalcular(){
+  var el;
+  if(telaAtual!=="dia") return;
+  if(diaAtual===1 && (el=document.getElementById("res-dia1"))){
+    var t=totalRenda();
+    el.innerHTML = t>0 ? "Entra <b>"+brl(t)+"</b> por mês na sua casa.<br>Isso é mais ou menos <b>"+brl(t/4)+"</b> por semana e <b>"+brl(t/30)+"</b> por dia."
+                       : "Preencha os valores acima que o app soma para você.";
+  }
+  if(diaAtual===2 && (el=document.getElementById("res-dia2"))){
+    var g=totalGastos(), entra=totalRenda(), dif=entra-g.total, txt="";
+    txt += "Gastos fixos: <b>"+brl(g.fixos)+"</b><br>Gastos que mudam: <b>"+brl(g.mudam)+"</b><br>Total que sai: <b>"+brl(g.total)+"</b> por mês.";
+    if(entra>0) txt += dif>=0 ? "<br>✅ Sobram <b>"+brl(dif)+"</b> por mês. Ótimo! No Dia 7 você vai guardar uma parte."
+                              : "<br>⚠️ Sai <b>"+brl(-dif)+"</b> a mais do que entra. É por isso que o mês aperta. Vamos cuidar disso nos próximos dias.";
+    if(num("gasto_assinaturas")>50) txt += "<br>Suas assinaturas somam "+brl(num("gasto_assinaturas"))+" por mês. Você usa todas?";
+    if(num("gasto_delivery")>100) txt += "<br>Delivery somou "+brl(num("gasto_delivery"))+". Dá para diminuir um pouco?";
+    if(num("gasto_juros")>0) txt += "<br>Você pagou "+brl(num("gasto_juros"))+" de juros. Juros é dinheiro que não volta.";
+    el.innerHTML = txt;
+  }
+  if(diaAtual===3){
+    renderDividasSePreciso();
+    var ds=dividasValidas();
+    var tot=ds.reduce(function(s,dv){return s+dnum(dv.valor);},0);
+    var parc=ds.reduce(function(s,dv){return s+dnum(dv.parcela);},0);
+    var atr=ds.filter(function(dv){return dv.atrasada==="sim";}).length;
+    if(el=document.getElementById("res-dia3"))
+      el.innerHTML = ds.length ? "Você tem <b>"+ds.length+"</b> dívida(s), somando <b>"+brl(tot)+"</b>.<br>Parcelas do mês: <b>"+brl(parc)+"</b>. Atrasadas: <b>"+atr+"</b>."
+                                : "Preencha sua primeira dívida acima.";
+    var filas=document.getElementById("filas-dia3");
+    if(filas && ds.length){
+      function nome(dv){ return esc(dv.nome||"Dívida sem nome")+" ("+brl(dnum(dv.valor))+")"; }
+      function lista(arr){ return '<ol class="fila">'+arr.map(function(dv){return "<li>"+nome(dv)+"</li>";}).join("")+"</ol>"; }
+      var neve=ds.slice().sort(function(a,b){return dnum(a.valor)-dnum(b.valor);});
+      var aval=ds.slice().sort(function(a,b){return (dnum(b.juros)||dnum(b.parcela))-(dnum(a.juros)||dnum(a.parcela));});
+      var hib=ds.slice().sort(function(a,b){
+        if((a.atrasada==="sim")!==(b.atrasada==="sim")) return a.atrasada==="sim"?-1:1;
+        return dnum(a.valor)-dnum(b.valor); });
+      filas.innerHTML =
+        '<div class="cartao"><h3>1. Bola de neve — a menor primeiro</h3><p class="suave">Você quita a primeira rápido e ganha ânimo.</p>'+lista(neve)+'</div>' +
+        '<div class="cartao"><h3>2. Avalanche — o maior juros primeiro</h3><p class="suave">Você paga menos juros no total.' +
+        (ds.some(function(dv){return !dnum(dv.juros);}) ? " Sem os juros, usa a parcela como pista." : "") + '</p>'+lista(aval)+'</div>' +
+        '<div class="cartao"><h3>3. Híbrido — atrasadas primeiro, depois a menor</h3>'+lista(hib)+'</div>';
+    } else if(filas) filas.innerHTML="";
+  }
+  if(diaAtual===4 && (el=document.getElementById("res-dia4"))){
+    var p=num("neg_parcela"), q=parseInt(campo("neg_parcelas"))||0;
+    el.innerHTML = (p>0&&q>0) ? "O acordo soma <b>"+brl(p*q)+"</b> ("+q+" × "+brl(p)+"). Confira se cabe no seu mês antes de aceitar."
+                              : "Preencha a proposta recebida que o app soma o total do acordo.";
+  }
+  if(diaAtual===5 && (el=document.getElementById("res-dia5"))){
+    var custo=num("extra_custo"), ganho=num("extra_ganho");
+    el.innerHTML = (ganho>0) ? "Para recuperar o começo ("+brl(custo)+"), você precisa de <b>"+Math.ceil(custo/ganho)+"</b> venda(s) ou serviço(s)."
+                             : "Preencha custo e ganho que o app calcula quantas vendas recuperam o começo.";
+  }
+  if(diaAtual===6 && (el=document.getElementById("res-dia6"))){
+    var atual=num("aum_atual"), novo=num("aum_novo");
+    el.innerHTML = (atual>0&&novo>0) ? "De "+brl(atual)+" para "+brl(novo)+" é um aumento de <b>"+(((novo-atual)/atual)*100).toFixed(1).replace(".",",")+"%</b>."
+                                     : "Exemplo: de R$ 1.500 para R$ 1.650 é um aumento de 10%.";
+  }
+  if(diaAtual===7 && (el=document.getElementById("res-dia7"))){
+    var m=economiaMes();
+    el.innerHTML = m>0 ? "Guardando assim: <b>"+brl(m)+"</b> por mês.<br>Em 3 meses: <b>"+brl(m*3)+"</b> · Em 6 meses: <b>"+brl(m*6)+"</b> · Em 12 meses: <b>"+brl(m*12)+"</b>."
+                       : "Preencha quanto vai guardar que o app mostra quanto junta.";
+  }
+}
+var dividasRenderizadas=false;
+function renderDividasSePreciso(){
+  if(!dividasRenderizadas){ renderDividas(); dividasRenderizadas=true; }
+}
+
+/* ===== Plano final ===== */
+function textoPlano(){
+  var g=totalGastos(), ds=dividasValidas();
+  var totDiv=ds.reduce(function(s,dv){return s+dnum(dv.valor);},0);
+  function linha(rotulo, valor){ return "• "+rotulo+": "+(valor||"—"); }
+  return "Meu plano — 7 Dias pra Organizar o Dinheiro\n\n" +
+    linha("Entra por mês", brl(totalRenda()))+"\n" +
+    linha("Sai por mês", brl(g.total))+"\n" +
+    linha("Vou cancelar/diminuir", campo("corte_oque")+(num("corte_valor")?" (economia de "+brl(num("corte_valor"))+"/mês)":""))+"\n" +
+    linha("Minhas dívidas somam", brl(totDiv))+"\n" +
+    linha("Minha ordem de pagamento", campo("ordem_escolhida"))+"\n" +
+    linha("Primeira dívida que vou atacar", campo("primeira_divida"))+"\n" +
+    linha("Negociação que comecei", campo("neg_quem")+(campo("neg_protocolo")?" (protocolo "+campo("neg_protocolo")+")":""))+"\n" +
+    linha("Minha ideia de renda extra", campo("extra_ideia"))+"\n" +
+    linha("Conversa para ganhar melhor", campo("aum_conversa")+(campo("aum_dia")?", dia "+campo("aum_dia"):""))+"\n" +
+    linha("Vou guardar", brl(num("eco_valor"))+" por "+(campo("eco_freq")==="mes"?"mês":"semana")+(campo("eco_dia")?", no dia "+campo("eco_dia"):"")+(campo("eco_onde")?", em "+campo("eco_onde"):""))+"\n" +
+    linha("Em 12 meses, isso soma", brl(economiaMes()*12));
+}
+function telaPlano(){
+  return '<div class="cartao"><h2>Meu plano final 📋</h2>' +
+  '<p class="suave">Montado com as suas respostas dos 7 dias ('+feitos()+' de 7 feitos).</p>' +
+  '<div class="roteiro">'+esc(textoPlano())+'</div>' +
+  '<button class="botao" onclick="copiar(this)">📋 Copiar meu plano</button>' +
+  '<button class="botao secundario" onclick="baixarPlano()">⬇️ Baixar meu plano</button>' +
+  '<p>Guarde seu plano. Releia no começo de cada mês. Se um mês sair do trilho, não desista: volte ao Dia 2 e ajuste.</p></div>' +
+  '<div class="aviso">Produto educacional de organização. Não é consultoria financeira e não garante resultado. Ajuda gratuita: Procon ou Defensoria Pública.</div>';
+}
+function baixarPlano(){
+  var blob=new Blob([textoPlano()],{type:"text/plain;charset=utf-8"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="meu-plano-7-dias.txt"; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ===== Início ===== */
+(async function(){
+  mostrar("inicio");
+  if(cliente){
+    try{
+      var r=await cliente.auth.getSession();
+      if(r.data && r.data.session){ usuario=r.data.session.user; await verificarAcesso(false); }
+    }catch(e){ console.error(e); }
+  }
+})();
+</script>
+</body>
+</html>
